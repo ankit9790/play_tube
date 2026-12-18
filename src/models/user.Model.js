@@ -52,13 +52,13 @@ const userSchema = new Schema(
       type: String,
     },
   },
-  { timestamps }
+  { timestamps: true }
 );
 
 userSchema.pre("save", async function (next) {
   if (!this.isModifide("password")) return next();
 
-  this.password = bcrypt.hash(this.password, 10);
+  this.password = await bcrypt.hash(this.password, 10);
   next();
 });
 
@@ -68,7 +68,7 @@ userSchema.methods.isPasswordCorrect = async function (password) {
 
 userSchema.methods.genrateAccessToken = function () {
   return jwt.sign(
-      {
+    {
       _id: this._id,
       email: this.email,
       username: this.username,
@@ -76,9 +76,9 @@ userSchema.methods.genrateAccessToken = function () {
     },
     process.env.ACCESS_TOKEN_SECRET,
     {
-      expiresIn: process.env.ACCESS_TOKEN_EXPIRY
+      expiresIn: process.env.ACCESS_TOKEN_EXPIRY,
     }
-);
+  );
 };
 
 userSchema.methods.genrateRefreshToken = function () {
