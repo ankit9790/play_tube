@@ -1,14 +1,9 @@
 import { Router } from "express";
-import { registerUser, loginUser, logOutUser } from "../controllers/user.controller.js";
+import { registerUser, loginUser, logOutUser, refeshAccessToken } from "../controllers/user.controller.js";
 import {upload} from "../middlewares/multer.middleware.js"
 import { verifyJWT } from "../middlewares/auth.middleware.js";
 
-
-
-
 const router = Router()
-
-
 
 router.route("/register").post(
   upload.fields([
@@ -28,5 +23,7 @@ router.route("/login").post(loginUser)
 
 //Secured routes
 router.route('/logout').post(verifyJWT, logOutUser)
+router.route("/refresh-token").post(refeshAccessToken)
 
-export default router; 
+export default router;
+
