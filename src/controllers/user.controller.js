@@ -5,6 +5,7 @@ import { uploadOnCloudinary } from "../utils/cloudinary.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import jwt from "jsonwebtoken";
 
+//-------------------Generate access and refresh token-----------------------------
 const generateAccessAndRefreshToken = async (userId) => {
   try {
     const user = await User.findById(userId);
@@ -23,6 +24,7 @@ const generateAccessAndRefreshToken = async (userId) => {
   }
 };
 
+//-------------------Register user-----------------------------
 const registerUser = asyncHandler(async (req, res) => {
   // get user details form frontend
   // validation - not empty
@@ -106,6 +108,7 @@ const registerUser = asyncHandler(async (req, res) => {
     .json(new ApiResponse(201, createdUser, "User registered successfully"));
 });
 
+//-------------------Login user-----------------------------
 const loginUser = asyncHandler(async (req, res) => {
   // req body---> data
   // userName or email
@@ -138,8 +141,6 @@ const loginUser = asyncHandler(async (req, res) => {
     user._id
   );
 
- 
-
   const loggedInUser = await User.findById(user._id).select(
     "-password -refreshToken"
   );
@@ -148,8 +149,6 @@ const loginUser = asyncHandler(async (req, res) => {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
   };
-
-
 
   return res
     .status(200)
@@ -168,6 +167,7 @@ const loginUser = asyncHandler(async (req, res) => {
     );
 });
 
+//-------------------Logout user-----------------------------
 const logOutUser = asyncHandler(async (req, res) => {
   await User.findByIdAndUpdate(
     req.user._id,
@@ -187,6 +187,7 @@ const logOutUser = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, {}, "User logged out successfully"));
 });
 
+//-------------------Refresh access token-----------------------------
 const refeshAccessToken = asyncHandler(async (req, res) => {
   const incomingRefreshToken =
     req.cookies.refreshToken || req.body.refreshToken;
@@ -216,7 +217,7 @@ const refeshAccessToken = asyncHandler(async (req, res) => {
       secure: process.env.NODE_ENV === "production",
     };
 
-    const { accessToken, refreshToken: newRefreshToken } =
+    const { accessToken, newRefreshToken } =
       await generateAccessAndRefreshToken(user._id);
 
     return res
@@ -234,5 +235,8 @@ const refeshAccessToken = asyncHandler(async (req, res) => {
     throw new ApiError(401, error?.message || "Invalid refresh token ");
   }
 });
+
+
+
 
 export { registerUser, loginUser, logOutUser, refeshAccessToken };
