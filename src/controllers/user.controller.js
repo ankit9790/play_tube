@@ -255,70 +255,98 @@ const changeCurrentPassword = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, {}, "Password changed successfully"));
 });
 
+//-------------------getCurrentUser-----------------------------
+
 const getCurrentUser = asyncHandler(async (req, res) => {
   return res
     .status(200)
     .json(200, req.user, "Current user fetched successfully");
 });
 
-
 //-------------------updateAccountDetails-----------------------------
-const updateAccountDetails = asyncHandler(async(req, res) =>{
-  const {fullName, email} = req.body
+const updateAccountDetails = asyncHandler(async (req, res) => {
+  const { fullName, email } = req.body;
 
   if (!fullName || !email) {
-    throw new ApiError(400, "All feilds are required")
+    throw new ApiError(400, "All feilds are required");
   }
-  
+
   const user = await User.findByIdAndDelete(
     req.user?._id,
     {
-      $set:{
+      $set: {
         fullName,
-        email
-      }
+        email,
+      },
     },
-    {new: true}
-  ).select("-password")
+    { new: true }
+  ).select("-password");
 
   return res
-  .status(200)
-  .json(new ApiResponse(200, user, "Account Detailed changed successfully"))
-
-})
+    .status(200)
+    .json(new ApiResponse(200, user, "Account Detailed changed successfully"));
+});
 
 //-------------------updateProfileImages-----------------------------
 
-const updateUserAvatar = asyncHandler(async(req, res) =>{
-
-  const avatarLocalPath = req.file?.path
+const updateUserAvatar = asyncHandler(async (req, res) => {
+  const avatarLocalPath = req.file?.path;
 
   if (!avatarLocalPath) {
-    throw new ApiError(400, "Avatr file afile is missing")
+    throw new ApiError(400, "Avatr file afile is missing");
   }
-   const avatar = await uploadOnCloudinary(avatarLocalPath)
+  const avatar = await uploadOnCloudinary(avatarLocalPath);
 
-   if (!avatar.url) {
-    throw new ApiError(400, "Error while uploding on avatar")
-   }
+  if (!avatar.url) {
+    throw new ApiError(400, "Error while uploding on avatar");
+  }
 
-   await User.findByIdAndUpdate(
+  const user = await User.findByIdAndUpdate(
     req.user._id,
     {
-      $set:{
-        avatar: avatar.url
-      }
+      $set: {
+        avatar: avatar.url,
+      },
     },
-    {new: true}
-   
-   ).select("-password")
+    { new: true }
+  ).select("-password");
 
+  // Remove old avatar img after successful upload of new avatar img
 
-})
+  return res
+    .status(200)
+    .json(new ApiResponse(200, user, "Avatar updated successfully"));
+});
 
+const updateUserCoverImage = asyncHandler(async (req, res) => {
+  const coverImageLocalPath = req.file?.path;
 
+  if (!coverImageLocalPath) {
+    throw new ApiError(400, "Cover image file is missing");
+  }
 
+  const coverImage = await uploadOnCloudinary(coverImageLocalPath);
 
+  if (!coverImage.url) {
+    throw new ApiError(400, "Error while uploding on cover image");
+  }
+
+  const user = await User.findByIdAndUpdate(
+    req.user._id,
+    {
+      $set: {
+        coverImage: coverImage.url,
+      },
+    },
+    { new: true }
+  ).select("-password");
+
+  // Remove old cover image after successful upload of new cover image
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, user, "CoverImage updated successfully"));
+});
 
 
 
@@ -331,5 +359,6 @@ export {
   changeCurrentPassword,
   getCurrentUser,
   updateAccountDetails,
-  updateUserAvatar
+  updateUserAvatar,
+  updateUserCoverImage
 };
