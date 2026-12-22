@@ -236,7 +236,100 @@ const refeshAccessToken = asyncHandler(async (req, res) => {
   }
 });
 
+//-------------------changeCurrentPassword-----------------------------
+const changeCurrentPassword = asyncHandler(async (req, res) => {
+  const { oldPassword, newPassword } = req.body;
+
+  const user = await User.findById(req.user?._id);
+  const isPasswordCorrect = await user.isPasswordCorrect(oldPassword);
+
+  if (!isPasswordCorrect) {
+    throw new ApiError(400, "Invalid old password");
+  }
+
+  user.password = newPassword;
+  await user.save({ validateBeforeSave: false });
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, {}, "Password changed successfully"));
+});
+
+const getCurrentUser = asyncHandler(async (req, res) => {
+  return res
+    .status(200)
+    .json(200, req.user, "Current user fetched successfully");
+});
+
+
+//-------------------updateAccountDetails-----------------------------
+const updateAccountDetails = asyncHandler(async(req, res) =>{
+  const {fullName, email} = req.body
+
+  if (!fullName || !email) {
+    throw new ApiError(400, "All feilds are required")
+  }
+  
+  const user = await User.findByIdAndDelete(
+    req.user?._id,
+    {
+      $set:{
+        fullName,
+        email
+      }
+    },
+    {new: true}
+  ).select("-password")
+
+  return res
+  .status(200)
+  .json(new ApiResponse(200, user, "Account Detailed changed successfully"))
+
+})
+
+//-------------------updateProfileImages-----------------------------
+
+const updateUserAvatar = asyncHandler(async(req, res) =>{
+
+  const avatarLocalPath = req.file?.path
+
+  if (!avatarLocalPath) {
+    throw new ApiError(400, "Avatr file afile is missing")
+  }
+   const avatar = await uploadOnCloudinary(avatarLocalPath)
+
+   if (!avatar.url) {
+    throw new ApiError(400, "Error while uploding on avatar")
+   }
+
+   await User.findByIdAndUpdate(
+    req.user._id,
+    {
+      $set:{
+        avatar: avatar.url
+      }
+    },
+    {new: true}
+   
+   ).select("-password")
+
+
+})
 
 
 
-export { registerUser, loginUser, logOutUser, refeshAccessToken };
+
+
+
+
+
+export {
+  registerUser,
+  loginUser,
+  logOutUser,
+  refeshAccessToken,
+  changeCurrentPassword,
+  getCurrentUser,
+  updateAccountDetails,
+  updateUserAvatar
+};
