@@ -350,6 +350,9 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, user, "CoverImage updated successfully"));
 });
 
+
+//-------------------getUserChannelProfile-----------------------------
+
 const getUserChannelProfile = asyncHandler(async (req, res) => {
   const { username } = req.params;
 
@@ -424,6 +427,7 @@ const getUserChannelProfile = asyncHandler(async (req, res) => {
     );
 });
 
+//-------------------getWatchHistory-----------------------------
 const getWatchHistory = asyncHandler(async (req, res) => {
   const user = await User.aggregate([
     {
