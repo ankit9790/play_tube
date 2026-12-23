@@ -1,4 +1,3 @@
-
 import { v2 as cloudinary } from "cloudinary";
 import fs from "fs";
 
@@ -14,6 +13,7 @@ const uploadOnCloudinary = async (localFilePath) => {
 
     const response = await cloudinary.uploader.upload(localFilePath, {
       resource_type: "auto",
+      timeout: 120000, // 120 seconds
     });
 
     // console.log("File uploaded successfully:", response.secure_url);
@@ -23,9 +23,8 @@ const uploadOnCloudinary = async (localFilePath) => {
 
     return response;
   } catch (error) {
-    // console.log("Cloudinary Upload Error:", error);
+    console.log("Path:", localFilePath);
 
-    // Delete local file if upload fails
     if (fs.existsSync(localFilePath)) {
       fs.unlinkSync(localFilePath);
     }
@@ -34,4 +33,19 @@ const uploadOnCloudinary = async (localFilePath) => {
   }
 };
 
-export { uploadOnCloudinary };
+const deleteFromCloudinary = async (publicId) => {
+  if (!publicId) return null;
+
+  try {
+    const response = await cloudinary.uploader.destroy(publicId, {
+      resource_type: "image",
+      invalidate: true,
+    });
+
+    return response;
+  } catch (error) {
+    console.log("Cloudinary delete failed:", error.message);
+    return null;
+  }
+};
+export { uploadOnCloudinary, deleteFromCloudinary };

@@ -1,10 +1,14 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { User } from "../models/user.Model.js";
-import { uploadOnCloudinary } from "../utils/cloudinary.js";
+import {
+  uploadOnCloudinary,
+  deleteFromCloudinary,
+} from "../utils/cloudinary.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
+import fs from "fs";
 
 //-------------------Generate access and refresh token-----------------------------
 const generateAccessAndRefreshToken = async (userId) => {
@@ -54,6 +58,10 @@ const registerUser = asyncHandler(async (req, res) => {
   });
 
   if (existedUser) {
+    Object.values(req.files || {})
+      .flat()
+      .forEach((file) => fs.rmSync(file.path, { force: true }));
+
     throw new ApiError(409, "User with email or username already exists");
   }
 
@@ -272,7 +280,7 @@ const updateAccountDetails = asyncHandler(async (req, res) => {
     throw new ApiError(400, "All feilds are required");
   }
 
-  const user = await User.findByIdAndDelete(
+  const user = await User.findByIdAndUpdate(
     req.user?._id,
     {
       $set: {
@@ -294,26 +302,49 @@ const updateUserAvatar = asyncHandler(async (req, res) => {
   const avatarLocalPath = req.file?.path;
 
   if (!avatarLocalPath) {
-    throw new ApiError(400, "Avatr file afile is missing");
+    throw new ApiError(400, "Avatar file is missing");
   }
+
+  // 1. Get old avatar public_id
+  const oldAvatarPublicId = req.user?.avatarPublicId;
+
+  // 2. Upload new avatar
   const avatar = await uploadOnCloudinary(avatarLocalPath);
 
-  if (!avatar.url) {
-    throw new ApiError(400, "Error while uploding on avatar");
+  if (!avatar?.secure_url || !avatar?.public_id) {
+    throw new ApiError(400, "Error while uploading avatar");
   }
 
-  const user = await User.findByIdAndUpdate(
-    req.user._id,
-    {
-      $set: {
-        avatar: avatar.url,
+  let user;
+
+  try {
+    // 3. Update new avatar in database
+    user = await User.findByIdAndUpdate(
+      req.user._id,
+      {
+        $set: {
+          avatar: avatar.secure_url,
+          avatarPublicId: avatar.public_id,
+        },
       },
-    },
-    { new: true }
-  ).select("-password");
+      { new: true, runValidators: true }
+    ).select("-password -refreshToken");
 
-  // Remove old avatar img after successful upload of new avatar img
+    if (!user) {
+      throw new ApiError(404, "User not found");
+    }
+  } catch (error) {
+    // Delete newly uploaded image if DB update fails
+    await deleteFromCloudinary(avatar.public_id);
+    throw error;
+  }
 
+  // 4. Delete old avatar after DB update
+  if (oldAvatarPublicId) {
+    await deleteFromCloudinary(oldAvatarPublicId);
+  }
+
+  // 5. Send response
   return res
     .status(200)
     .json(new ApiResponse(200, user, "Avatar updated successfully"));
@@ -327,29 +358,50 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Cover image file is missing");
   }
 
+  // 1. Get old cover image public_id
+  const oldCoverImagePublicId = req.user?.coverImagePublicId;
+
+  // 2. Upload new cover image
   const coverImage = await uploadOnCloudinary(coverImageLocalPath);
 
-  if (!coverImage.url) {
-    throw new ApiError(400, "Error while uploding on cover image");
+  if (!coverImage?.secure_url || !coverImage?.public_id) {
+    throw new ApiError(400, "Error while uploading cover image");
   }
 
-  const user = await User.findByIdAndUpdate(
-    req.user._id,
-    {
-      $set: {
-        coverImage: coverImage.url,
+  let user;
+
+  try {
+    // 3. Update cover image in database
+    user = await User.findByIdAndUpdate(
+      req.user._id,
+      {
+        $set: {
+          coverImage: coverImage.secure_url,
+          coverImagePublicId: coverImage.public_id,
+        },
       },
-    },
-    { new: true }
-  ).select("-password");
+      { new: true, runValidators: true }
+    ).select("-password -refreshToken");
 
-  // Remove old cover image after successful upload of new cover image
+    if (!user) {
+      throw new ApiError(404, "User not found");
+    }
+  } catch (error) {
+    // Delete newly uploaded image if DB update fails
+    await deleteFromCloudinary(coverImage.public_id);
+    throw error;
+  }
 
+  // 4. Delete old cover image
+  if (oldCoverImagePublicId) {
+    await deleteFromCloudinary(oldCoverImagePublicId);
+  }
+
+  // 5. Send response
   return res
     .status(200)
-    .json(new ApiResponse(200, user, "CoverImage updated successfully"));
+    .json(new ApiResponse(200, user, "Cover image updated successfully"));
 });
-
 
 //-------------------getUserChannelProfile-----------------------------
 
@@ -435,14 +487,14 @@ const getWatchHistory = asyncHandler(async (req, res) => {
     },
     {
       $lookup: {
-        from: "Videos",
+        from: "videos",
         localField: "watchHistory",
         foreignField: "_id",
         as: "watchHistoryDetails",
         pipeline: [
           {
             $lookup: {
-              from: "User",
+              from: "users",
               localField: "owner",
               foreignField: "_id",
               as: "owner",
@@ -459,7 +511,7 @@ const getWatchHistory = asyncHandler(async (req, res) => {
           },
           {
             $addFields: {
-              owner: { $arrayElemAt: ["$owner", 0] },
+              owner: { $first: "$owner" }, //
             },
           },
         ],
@@ -472,7 +524,7 @@ const getWatchHistory = asyncHandler(async (req, res) => {
     .json(
       new ApiResponse(
         200,
-        user[0]?.watchHistory || [],
+        user[0]?.watchHistoryDetails || [],
         "Watch history fetched successfully"
       )
     );

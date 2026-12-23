@@ -32,8 +32,18 @@ const userSchema = new Schema(
       required: true,
     },
 
+    avatarPublicId: {
+      type: String,
+      default: "",
+    },
+
     coverImage: {
       type: String,
+    },
+    
+    coverImagePublicId: {
+      type: String,
+      default: "",
     },
 
     watchHistory: [

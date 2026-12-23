@@ -16,6 +16,12 @@ app.use(express.urlencoded({ extended: true, limit: "16kb" }));
 app.use(express.static("public"));
 app.use(cookieParser());
 
+// To check request is reaches the server ----------
+// app.use((req, res, next) => {
+//   console.log("REQUEST:", req.method, req.originalUrl);
+//   next();
+// });
+
 //routes import
 import userRouter from "./routes/user.routes.js";
 
